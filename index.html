@@ -1019,5 +1019,334 @@ function handleNavigationScroll() {
     topNavigation.classList.remove("hidden");
   } else if (difference > 4) {
     topNavigation.classList.add("hidden");
-  } else if (difference < -4) {
-    t
+  
+    topNavigation.classList.remove("hidden");
+  }
+
+  previousScroll = currentScroll;
+  scrollTicking = false;
+}
+
+window.addEventListener("scroll", function() {
+  if (!scrollTicking) {
+    window.requestAnimationFrame(handleNavigationScroll);
+    scrollTicking = true;
+  }
+});
+
+/* BẢN ĐỒ XEM TRƯỚC THU NHỎ KHI CUỘN */
+
+const previewMap = document.getElementById("previewMap");
+
+window.addEventListener("scroll", function() {
+  const scroll = window.scrollY;
+
+  if (window.innerWidth <= 650) {
+    previewMap.style.height =
+      Math.max(65, 180 - scroll * 0.3) + "px";
+  } else {
+    previewMap.style.height =
+      Math.max(85, 230 - scroll * 0.35) + "px";
+  }
+});
+
+/* DỮ LIỆU ĐỊA ĐIỂM */
+
+const places = [
+  {
+    title: "Hà Nội – Dấu mốc độc lập dân tộc",
+    description: "Ngày 2/9/1945, tại Quảng trường Ba Đình, Chủ tịch Hồ Chí Minh đọc bản Tuyên ngôn Độc lập, khai sinh nước Việt Nam Dân chủ Cộng hòa. Ngôi nhà số 48 Hàng Ngang cũng gắn với quá trình soạn thảo bản Tuyên ngôn lịch sử.",
+    audio: "audio/hanoi.mp3",
+    x: 37,
+    y: 16
+  },
+  {
+    title: "Khánh Hòa – Sự kiện tại vịnh Cam Ranh",
+    description: "Ngày 18/10/1946, Chủ tịch Hồ Chí Minh có cuộc gặp tại vịnh Cam Ranh với đại diện Pháp trong bối cảnh hoạt động ngoại giao sau Hiệp định Sơ bộ và Tạm ước năm 1946.",
+    audio: "audio/khanhhoa.mp3",
+    x: 55,
+    y: 62
+  },
+  {
+    title: "Đồng Tháp – Không gian lưu giữ tư liệu lịch sử",
+    description: "Khu di tích Nguyễn Sinh Sắc có không gian trưng bày, giới thiệu về Chủ tịch Hồ Chí Minh và lịch sử cách mạng. Đây là địa điểm giúp người xem tìm hiểu thêm về truyền thống lịch sử.",
+    audio: "audio/dongthap.mp3",
+    x: 48,
+    y: 88
+  }
+];
+
+/* ĐIỀU KHIỂN BẢN ĐỒ */
+
+const viewer = document.getElementById("viewer");
+const mapStage = document.getElementById("mapStage");
+const mapInner = document.getElementById("mapInner");
+
+const placeTitle = document.getElementById("placeTitle");
+const placeDescription = document.getElementById("placeDescription");
+const infoPanel = document.getElementById("infoPanel");
+const audioStatus = document.getElementById("audioStatus");
+const historyAudio = document.getElementById("historyAudio");
+
+let currentPlace = -1;
+let mapScale = 1;
+let mapX = 0;
+let mapY = 0;
+
+function openViewer() {
+  viewer.classList.add("active");
+  document.body.style.overflow = "hidden";
+}
+
+function closeViewer() {
+  viewer.classList.remove("active");
+  document.body.style.overflow = "";
+
+  historyAudio.pause();
+  historyAudio.currentTime = 0;
+
+  audioStatus.textContent = "Đã dừng âm thanh.";
+  currentPlace = -1;
+
+  placeTitle.textContent = "Chọn một địa điểm trên bản đồ";
+  placeDescription.textContent =
+    "Nhấn vào một trong ba dấu chấm để bắt đầu khám phá.";
+
+  resetMap();
+}
+
+function openPlace(index) {
+  if (index < 0 || index >= places.length) return;
+
+  if (!viewer.classList.contains("active")) {
+    openViewer();
+  }
+
+  showPlace(index);
+}
+
+function showPlace(index) {
+  currentPlace = index;
+
+  const place = places[index];
+
+  infoPanel.classList.add("changing");
+
+  historyAudio.pause();
+  historyAudio.currentTime = 0;
+
+  audioStatus.textContent = "Đã chọn: " + place.title;
+
+  setTimeout(function() {
+    placeTitle.textContent = place.title;
+    placeDescription.textContent = place.description;
+
+    const nextButton = document.querySelector(
+      ".info-actions button:nth-child(2)"
+    );
+
+    nextButton.textContent =
+      index === places.length - 1
+        ? "Hoàn thành ✓"
+        : "Tiếp theo →";
+
+    infoPanel.classList.remove("changing");
+  }, 250);
+
+  focusPlace(index);
+}
+
+/* TẬP TRUNG VÀO ĐỊA ĐIỂM */
+
+function focusPlace(index) {
+  const place = places[index];
+  const rect = mapStage.getBoundingClientRect();
+
+  mapScale = 2.1;
+
+  mapX = rect.width / 2 -
+    (place.x / 100) * rect.width * mapScale;
+
+  mapY = rect.height / 2 -
+    (place.y / 100) * rect.height * mapScale;
+
+  updateMap();
+}
+
+function updateMap() {
+  mapInner.style.transform =
+    `translate(${mapX}px, ${mapY}px) scale(${mapScale})`;
+}
+
+/* PHÓNG TO VÀ THU NHỎ */
+
+function zoomMap(factor) {
+  mapScale = Math.max(1, Math.min(5, mapScale * factor));
+  updateMap();
+}
+
+function resetMap() {
+  mapScale = 1;
+  mapX = 0;
+  mapY = 0;
+  updateMap();
+}
+
+/* ĐỊA ĐIỂM TIẾP THEO */
+
+function nextPlace() {
+  if (currentPlace === -1) {
+    showPlace(0);
+  } else if (currentPlace < places.length - 1) {
+    showPlace(currentPlace + 1);
+  } else {
+    closeViewer();
+  }
+}
+
+/* PHÁT ÂM THANH */
+
+function playCurrentAudio() {
+  if (currentPlace === -1) {
+    audioStatus.textContent = "Hãy chọn một địa điểm trước.";
+    return;
+  }
+
+  const place = places[currentPlace];
+
+  historyAudio.pause();
+  historyAudio.currentTime = 0;
+  historyAudio.src = place.audio;
+
+  audioStatus.textContent = "Đang chuẩn bị phát âm thanh...";
+
+  historyAudio.play()
+    .then(function() {
+      audioStatus.textContent =
+        "Đang phát thuyết minh: " + place.title;
+    })
+    .catch(function() {
+      audioStatus.textContent =
+        "Không phát được âm thanh. Hãy kiểm tra file MP3 và đường dẫn.";
+    });
+}
+
+historyAudio.addEventListener("ended", function() {
+  audioStatus.textContent = "Đã phát xong thuyết minh.";
+});
+
+/* KÉO BẢN ĐỒ VÀ PHÓNG TO BẰNG HAI NGÓN */
+
+let pointers = new Map();
+let startX = 0;
+let startY = 0;
+let initialMapX = 0;
+let initialMapY = 0;
+let initialDistance = 0;
+let initialScale = 1;
+
+function getDistance(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+mapStage.addEventListener("pointerdown", function(e) {
+  if (e.target.closest(".hotspot")) return;
+
+  mapStage.setPointerCapture(e.pointerId);
+
+  pointers.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY
+  });
+
+  mapInner.classList.add("dragging");
+
+  if (pointers.size === 1) {
+    startX = e.clientX;
+    startY = e.clientY;
+    initialMapX = mapX;
+    initialMapY = mapY;
+  }
+
+  if (pointers.size === 2) {
+    const values = Array.from(pointers.values());
+    initialDistance = getDistance(values[0], values[1]);
+    initialScale = mapScale;
+  }
+});
+
+mapStage.addEventListener("pointermove", function(e) {
+  if (!pointers.has(e.pointerId)) return;
+
+  pointers.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY
+  });
+
+  if (pointers.size === 1) {
+    mapX = initialMapX + e.clientX - startX;
+    mapY = initialMapY + e.clientY - startY;
+    updateMap();
+  }
+
+  if (pointers.size === 2) {
+    const values = Array.from(pointers.values());
+    const distance = getDistance(values[0], values[1]);
+
+    if (initialDistance > 0) {
+      mapScale = Math.max(
+        1,
+        Math.min(5, initialScale * distance / initialDistance)
+      );
+
+      updateMap();
+    }
+  }
+});
+
+function removePointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+
+  pointers.delete(e.pointerId);
+
+  if (pointers.size === 1) {
+    const remaining = Array.from(pointers.values())[0];
+
+    startX = remaining.x;
+    startY = remaining.y;
+
+    initialMapX = mapX;
+    initialMapY = mapY;
+  }
+
+  if (pointers.size === 0) {
+    mapInner.classList.remove("dragging");
+  }
+}
+
+mapStage.addEventListener("pointerup", removePointer);
+mapStage.addEventListener("pointercancel", removePointer);
+mapStage.addEventListener("lostpointercapture", removePointer);
+
+/* PHÓNG TO BẰNG CON LĂN CHUỘT */
+
+mapStage.addEventListener("wheel", function(e) {
+  e.preventDefault();
+
+  zoomMap(e.deltaY < 0 ? 1.15 : 0.87);
+}, { passive: false });
+
+/* NHẤN ESC ĐỂ ĐÓNG BẢN ĐỒ */
+
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape") {
+    closeViewer();
+  }
+});
+
+</script>
+</body>
+</html>
+
